@@ -586,7 +586,7 @@ function renderPrefs(){const s=S.settings;$('#pf').innerHTML=`<h1 id="t-prefs">�
   <div class="box pad" style="display:flex;flex-direction:column;gap:6px"><label>加到手機主畫面（離線使用）</label>
    <span class="d">iPhone／iPad：用 Safari 開啟，點「分享」→「加入主畫面」。Android：用 Chrome 開啟，點右上角選單 →「安裝應用程式」或「加到主畫面」。加入後，沒有網路也能直接開啟。</span>
    <span class="d">目前狀態：${swReady?'網頁和字典已存在這台裝置，可離線使用。':'尚未完成離線準備（需從 GitHub Pages 網址開啟）。'}</span></div>
-  <div class="box pad d">單字：600 級 700 字、730 級 700 字、860 級 625 字、990 級 475 字，共 ${WORDS.length} 字，之後會陸續擴充到 4,000 字。離線字典 ${DICT?Object.keys(DICT).length.toLocaleString():'載入中'} 字，資料來源：ECDICT（MIT 授權）；部分例句來自 Tatoeba（CC BY 2.0 FR）。</div>`;
+  <div class="box pad d">單字：600 級 1,100 字、730 級 1,100 字、860 級 1,000 字、990 級 800 字，共 ${WORDS.length.toLocaleString()} 字。離線字典 ${DICT?Object.keys(DICT).length.toLocaleString():'載入中'} 字，資料來源：ECDICT（MIT 授權）；部分例句來自 Tatoeba（CC BY 2.0 FR）。</div>`;
   fillVoices();$('#p-voice').onchange=e=>{try{if(e.target.value)localStorage.setItem(VK,e.target.value);else localStorage.removeItem(VK)}catch(_){}pickVoice();speak('The quarterly report must be submitted by Friday.')};
   $('#p-new').oninput=e=>{s.newPerDay=+e.target.value;$('#p-new-v').textContent=s.newPerDay;put('settings',s)};
   $('#p-rate').oninput=e=>{s.rate=+e.target.value;$('#p-rate-v').textContent=s.rate;put('settings',s)};

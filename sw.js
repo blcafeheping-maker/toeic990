@@ -1,5 +1,5 @@
 // TOEIC 990 單字卡（離線版）service worker: cache every file so the app opens without a network.
-const CACHE = 'toeic990-offline-v5';
+const CACHE = 'toeic990-offline-v6';
 const FILES = ['./', 'index.html', 'cards.json', 'dict-1.json', 'dict-2.json', 'forms.json', 'examples.json', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
