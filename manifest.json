@@ -1,0 +1,14 @@
+{
+  "name": "TOEIC 990 單字卡（離線版）",
+  "short_name": "多益單字卡",
+  "start_url": "./index.html#review",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F6F8",
+  "theme_color": "#3B5BDB",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
