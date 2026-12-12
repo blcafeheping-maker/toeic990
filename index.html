@@ -303,8 +303,14 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',()=>{clearTimeout(saveT);saveNow()});
 
 /* ---------- speech ---------- */
-let voice=null;function pickVoice(){try{const all=speechSynthesis.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));const loc=all.filter(v=>v.localService);const vs=loc.length?loc:all;voice=vs.find(v=>/Samantha|Alex|Ava|Allison|Aria|Jenny|Zira|David|English United States/i.test(v.name))||vs[0]||null}catch(e){}}
-try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+let voice=null;const VK='toeic990.voice';function vSel(){try{return localStorage.getItem(VK)||''}catch(e){return''}}
+function enVoices(){try{return speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>(/^en[-_]US/i.test(b.lang)-/^en[-_]US/i.test(a.lang))||(b.localService-a.localService)||a.name.localeCompare(b.name))}catch(e){return[]}}
+function pickVoice(){try{const sel=vSel(),en=enVoices();const chosen=sel&&en.find(v=>v.voiceURI===sel||v.name===sel);if(chosen){voice=chosen;return}const all=en.filter(v=>/^en[-_]US/i.test(v.lang));const loc=all.filter(v=>v.localService);const vs=loc.length?loc:all;voice=vs.find(v=>/Samantha|Alex|Ava|Allison|Aria|Jenny|Zira|David|English United States/i.test(v.name))||vs[0]||en[0]||null}catch(e){}}
+function voiceOpts(){const sel=vSel(),en=enVoices();const acc=l=>/US/i.test(l)?'美式':/GB/i.test(l)?'英式':/AU/i.test(l)?'澳洲':/IN/i.test(l)?'印度':/CA/i.test(l)?'加拿大':/IE/i.test(l)?'愛爾蘭':/ZA/i.test(l)?'南非':/NZ/i.test(l)?'紐西蘭':l;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  return `<option value="">自動（優先使用裝置內建的美式語音）</option>`+en.map(v=>`<option value="${esc(v.voiceURI||v.name)}"${(v.voiceURI||v.name)===sel?' selected':''}>${esc(v.name)} · ${acc(v.lang)}${v.localService?'':' · 需連網'}</option>`).join('')}
+function fillVoices(){const el=document.getElementById('p-voice');if(!el)return;el.innerHTML=voiceOpts();const n=document.getElementById('p-voice-n');if(n){const c=enVoices().length;n.textContent=c?`這台裝置有 ${c} 個英文語音。標示「需連網」的語音離線時無法使用。語音選擇只存在這台裝置。`:'這台裝置還沒載入英文語音，稍後再打開設定看看。'}}
+try{pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();fillVoices()}}catch(e){}
 function speak(text,slow){try{const s=window.speechSynthesis;if(!s){toast('這個瀏覽器不支援朗讀');return}s.cancel();const u=new SpeechSynthesisUtterance(text.replace(/\$([\d,]+)/g,'$1 dollars').replace(/_+/g,'blank'));u.lang='en-US';if(voice)u.voice=voice;u.rate=(S.settings.rate||1)*(slow?0.75:1);s.speak(u)}catch(e){}}
 
 /* ---------- sentence → clickable words ---------- */
@@ -572,6 +578,7 @@ $('#st-range').onclick=e=>{const b=e.target.closest('button');if(b){range=+b.dat
 function renderPrefs(){const s=S.settings;$('#pf').innerHTML=`<h1 id="t-prefs">設定</h1>
   <div class="box pad" style="display:flex;flex-direction:column;gap:8px"><label for="p-new">每天新字數：<span id="p-new-v">${s.newPerDay}</span> 個</label><input id="p-new" type="range" min="5" max="50" step="5" value="${s.newPerDay}"><span class="d">每天大約花 60 分鐘學習的話，建議 15–20 個新字。</span></div>
   <div class="box pad" style="display:flex;flex-direction:column;gap:8px"><label>新字出現順序</label><div class="seg" role="group" aria-label="新字順序"><button data-focus="order" aria-pressed="${s.focus==='order'}">600 → 990 依序</button><button data-focus="600" aria-pressed="${s.focus==='600'}">先學 600 級</button><button data-focus="730" aria-pressed="${s.focus==='730'}">先學 730 級</button><button data-focus="860" aria-pressed="${s.focus==='860'}">先學 860 級</button><button data-focus="990" aria-pressed="${s.focus==='990'}">先學 990 級</button></div></div>
+  <div class="box pad" style="display:flex;flex-direction:column;gap:8px"><label for="p-voice">選擇語音</label><select id="p-voice" style="min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;max-width:100%">${voiceOpts()}</select><span class="d" id="p-voice-n"></span></div>
   <div class="box pad" style="display:flex;flex-direction:column;gap:8px"><label for="p-rate">發音語速：<span id="p-rate-v">${s.rate}</span>×</label><input id="p-rate" type="range" min="0.6" max="1.2" step="0.1" value="${s.rate}">
    <label style="font-weight:400;display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="p-auto" ${s.auto?'checked':''} style="width:20px;height:20px"> 字卡出現時自動播放發音</label><button class="pill ac" style="align-self:flex-start" data-say="The quarterly report must be submitted by Friday.">${SPKs}試聽</button></div>
   <div class="box pad" style="display:flex;flex-direction:column;gap:8px"><label>學習紀錄</label><span class="d">離線版的紀錄只存在這台裝置的瀏覽器裡，不會上傳。換裝置時，請在舊裝置按「下載備份檔」，再到新裝置按「從備份還原」。</span>
@@ -579,7 +586,8 @@ function renderPrefs(){const s=S.settings;$('#pf').innerHTML=`<h1 id="t-prefs">�
   <div class="box pad" style="display:flex;flex-direction:column;gap:6px"><label>加到手機主畫面（離線使用）</label>
    <span class="d">iPhone／iPad：用 Safari 開啟，點「分享」→「加入主畫面」。Android：用 Chrome 開啟，點右上角選單 →「安裝應用程式」或「加到主畫面」。加入後，沒有網路也能直接開啟。</span>
    <span class="d">目前狀態：${swReady?'網頁和字典已存在這台裝置，可離線使用。':'尚未完成離線準備（需從 GitHub Pages 網址開啟）。'}</span></div>
-  <div class="box pad d">單字：600、730、860、990 級各 250 字，共 ${WORDS.length} 字，之後會陸續擴充到 4,000 字。離線字典 ${DICT?Object.keys(DICT).length.toLocaleString():'載入中'} 字，資料來源：ECDICT（MIT 授權）；部分例句來自 Tatoeba（CC BY 2.0 FR）。</div>`;
+  <div class="box pad d">單字：600 級 700 字、730 級 700 字、860 級 625 字、990 級 475 字，共 ${WORDS.length} 字，之後會陸續擴充到 4,000 字。離線字典 ${DICT?Object.keys(DICT).length.toLocaleString():'載入中'} 字，資料來源：ECDICT（MIT 授權）；部分例句來自 Tatoeba（CC BY 2.0 FR）。</div>`;
+  fillVoices();$('#p-voice').onchange=e=>{try{if(e.target.value)localStorage.setItem(VK,e.target.value);else localStorage.removeItem(VK)}catch(_){}pickVoice();speak('The quarterly report must be submitted by Friday.')};
   $('#p-new').oninput=e=>{s.newPerDay=+e.target.value;$('#p-new-v').textContent=s.newPerDay;put('settings',s)};
   $('#p-rate').oninput=e=>{s.rate=+e.target.value;$('#p-rate-v').textContent=s.rate;put('settings',s)};
   $('#p-auto').onchange=e=>{s.auto=e.target.checked;put('settings',s)}}
