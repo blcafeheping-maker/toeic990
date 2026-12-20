@@ -389,7 +389,10 @@ function openCol(c,el){
   lkWord=eng;const e=PHR[eng.toLowerCase()];const box=$('#lk-in');
   const head=`<div class="row sp"><span class="tag">搭配詞查詢</span><button class="say" style="width:34px;height:34px" data-act="lkclose" aria-label="關閉">✕</button></div>
   <div class="row sp"><div style="font-size:26px;font-weight:700;line-height:1.25">${esc(eng)}</div><button class="say" data-say="${esc(eng)}" aria-label="播放發音">${SPK}</button></div>`;
-  if(!e){box.innerHTML=head+`<div class="tag">這個搭配詞的解釋還在準備中，可以先點下面的單字查詢。</div><p class="lk-ex" data-ctx="${esc(eng)}">${sentence(eng)}</p>`;placeLk(el);return}
+  if(!e){phMissing(eng,el,box,head,'這個搭配詞不在內建資料中，可以先點下面的單字查詢。');return}
+  showPh(eng,e,el,box,head)}
+function phMissing(eng,el,box,head,msg){box.innerHTML=head+`<div class="tag">${msg}</div><p class="lk-ex" data-ctx="${esc(eng)}">${sentence(eng)}</p>`;placeLk(el)}
+function showPh(eng,e,el,box,head){
   box.innerHTML=head+`<div style="font-size:21px;font-weight:700">${esc(e[0])}</div>
   <div class="row" style="align-items:flex-start;gap:8px;flex-wrap:nowrap"><p class="lk-ex" style="flex:1" data-ctx="${esc(e[1])}">${phSentence(e[1],eng)}</p><button class="say" data-say="${esc(e[1])}" aria-label="朗讀例句">${SPK}</button></div>
   <p style="margin:0;font-size:15px;color:var(--mute)">${esc(e[2])}</p>
@@ -672,8 +675,13 @@ const bootMsg=(m,e)=>{console.error(m,e);$('#rv-card').innerHTML='<div class="bo
 Promise.all([loadState().catch(e=>{console.error('loadState',e);loaded=true}),getCards().catch(()=>new Promise(r=>setTimeout(r,1500)).then(getCards))]).then(([,list])=>{if(!Array.isArray(list)||!list.length)throw new Error('cards.json 內容不正確');WORDS=list.filter(w=>w&&typeof w.w==='string').map(w=>({...w,k:w.w}));
   try{rebuildMap();route()}catch(e){bootMsg('畫面顯示時發生錯誤，請重新整理一次；若仍出現，請把括號內的訊息告訴我。',e)}
   Promise.all([Promise.all([fetch('dict-1.json').then(r=>r.json()),fetch('dict-2.json').then(r=>r.json())]).then(([a,b])=>Object.assign(a,b)),fetch('forms.json').then(r=>r.json()),fetch('examples.json').then(r=>r.json()).catch(()=>null)]).then(([d,f,x])=>{DICT=d;FORMS=f;EXS=x;if(view==='prefs')renderPrefs()}).catch(()=>{})})
- .catch(e=>bootMsg('單字資料載入失敗，請連上網路後重新整理一次。',e));
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{swReady=true;netStatus()}).catch(()=>{})}
+ .catch(e=>{let again=false;try{again=navigator.serviceWorker&&navigator.serviceWorker.controller&&!sessionStorage.getItem('toeic990.swreset')}catch(x){}
+   if(again){try{sessionStorage.setItem('toeic990.swreset','1')}catch(x){}
+     navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>caches.keys()).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).finally(()=>location.reload());return}
+   bootMsg('單字資料載入失敗，請連上網路後重新整理一次。',e)});
+const framed=(()=>{try{return window.top!==window}catch(e){return true}})();
+if('serviceWorker' in navigator){if(framed){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{})}
+  else navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{swReady=true;netStatus()}).catch(()=>{})}
 }
 </script>
 </body>
