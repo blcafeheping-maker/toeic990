@@ -265,7 +265,12 @@ const idb={db:null,
 async function loadState(){let o=null;
   try{await idb.open();o=await idb.get(LK)}catch(e){}
   if(!o){try{const raw=localStorage.getItem(LK);if(raw)o=JSON.parse(raw)}catch(e){}}
-  if(o)S={...S,...o,settings:{...S.settings,...(o.settings||{})}};loaded=true}
+  if(o&&typeof o==='object'){const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+    const cards={},days={},custom={};for(const [k,v] of Object.entries(obj(o.cards)))if(v&&typeof v==='object')cards[k]={...v,k};
+    for(const [k,v] of Object.entries(obj(o.days)))if(v&&typeof v==='object'&&/^\d{4}-\d{2}-\d{2}/.test(k))days[k]={ql:{},...v,k};
+    for(const [k,v] of Object.entries(obj(o.custom)))if(v&&typeof v==='object'&&typeof v.w==='string'&&v.w)custom[k]={col:[],tag:'我加入的字',lv:0,...v,k};
+    S={...S,cards,days,custom,lookups:obj(o.lookups),settings:{...S.settings,...obj(o.settings)}}}
+  loaded=true}
 let saveT;function saveLocal(){if(!loaded)return;clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
 function saveNow(){if(!loaded)return;const snap=JSON.parse(JSON.stringify(S));
   if(idb.db)idb.set(LK,snap).catch(()=>{try{localStorage.setItem(LK,JSON.stringify(snap))}catch(e){}});
@@ -662,9 +667,12 @@ addEventListener('hashchange',route);
 
 /* ---------- boot ---------- */
 route();netStatus();
-Promise.all([loadState(),fetch('cards.json').then(r=>r.json())]).then(([,list])=>{WORDS=list.map(w=>({...w,k:w.w}));rebuildMap();route();
+const getCards=()=>fetch('cards.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+const bootMsg=(m,e)=>{console.error(m,e);$('#rv-card').innerHTML='<div class="box empty">'+m+'<br><small style="color:var(--mut)">（'+esc(String(e&&e.message||e).slice(0,120))+'）</small></div>'};
+Promise.all([loadState().catch(e=>{console.error('loadState',e);loaded=true}),getCards().catch(()=>new Promise(r=>setTimeout(r,1500)).then(getCards))]).then(([,list])=>{if(!Array.isArray(list)||!list.length)throw new Error('cards.json 內容不正確');WORDS=list.filter(w=>w&&typeof w.w==='string').map(w=>({...w,k:w.w}));
+  try{rebuildMap();route()}catch(e){bootMsg('畫面顯示時發生錯誤，請重新整理一次；若仍出現，請把括號內的訊息告訴我。',e)}
   Promise.all([Promise.all([fetch('dict-1.json').then(r=>r.json()),fetch('dict-2.json').then(r=>r.json())]).then(([a,b])=>Object.assign(a,b)),fetch('forms.json').then(r=>r.json()),fetch('examples.json').then(r=>r.json()).catch(()=>null)]).then(([d,f,x])=>{DICT=d;FORMS=f;EXS=x;if(view==='prefs')renderPrefs()}).catch(()=>{})})
- .catch(()=>{$('#rv-card').innerHTML='<div class="box empty">單字資料載入失敗，請連上網路後重新整理一次。</div>'});
+ .catch(e=>bootMsg('單字資料載入失敗，請連上網路後重新整理一次。',e));
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{swReady=true;netStatus()}).catch(()=>{})}
 }
 </script>
