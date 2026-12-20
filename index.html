@@ -109,7 +109,7 @@ h1{font-size:28px;line-height:1.2;margin:0}h2{font-size:17px;margin:0}
 .kpi b{display:block;font-size:24px;line-height:1.2}.kpi span{font-size:12px;color:var(--mute)}
 .side{display:flex;flex-direction:column;gap:16px}
 .kbd{font-size:12px;color:var(--mute)}
-.rvchips .pill{font-size:16px;height:36px}.colc{font-size:16px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
+.rvchips .pill{font-size:16px;height:36px}.colc{font:inherit;font-size:16px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);white-space:nowrap;background:transparent;color:inherit;cursor:pointer;min-height:36px}.colc:hover{border-color:var(--ac);color:var(--ac)}.colc.sel{background:var(--ac-s);border-color:var(--ac)}.ph{background:var(--ac-s);border-radius:4px}
 .act{margin-top:14px}
 @media(max-width:860px){.act{position:sticky;bottom:72px;z-index:5;background:var(--bg);padding:8px 0;margin-top:6px}}
 @media(max-width:600px){.rate{gap:6px}.rate button{font-size:15px;min-height:58px}.kbd{display:none}}
@@ -337,7 +337,7 @@ function dictEntry(t){if(!DICT)return null;let k=t,base='';if(!DICT[k]&&FORMS&&F
   return {w:k,ipa:ipa?'/'+ipa+'/':'',pos:'',zh,ex:ex?ex[0]:'',exZh:ex?ex[1]:'',note:base&&base!==t?`「${t}」是 ${base} 的變化形`:'',src:'離線字典'}}
 function exampleFor(k,t){if(!EXS||!EXS.i)return null;const i=EXS.i[k]??EXS.i[t];if(i==null)return null;const p=EXS.s[i];return [p[0],p[1]+'（例句來源：Tatoeba）']}
 let lkWord='',lkCtx='',lkCtxZh='';
-function closeLk(){$('#lk').style.display='none';$('#lk-dim').style.display='none';$$('.tw.sel').forEach(e=>e.classList.remove('sel'))}
+function closeLk(){$('#lk').style.display='none';$('#lk-dim').style.display='none';$$('.tw.sel,.colc.sel').forEach(e=>e.classList.remove('sel'))}
 $('#lk-dim').onclick=closeLk;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLk()});
 function placeLk(el){const lk=$('#lk');lk.style.display='block';$('#lk-dim').style.display=innerWidth<=600?'block':'none';
@@ -372,6 +372,25 @@ function addCustom(){const e=S.lookups[lkWord];if(!e)return;const k='x_'+e.w.rep
   S.custom[k]={k,w:e.w,ipa:e.ipa,pos:e.pos,zh:e.zh,ex,exZh,col:[],tag:'我加入的字',lv:0,f:m};
   rebuildMap();put('custom',S.custom[k]);$('#lk-in').innerHTML=lkHTML(S.custom[k],{inDeck:true});toast('已加入你的字卡，會出現在新字中')}
 
+/* ---------- collocation lookup ---------- */
+let PHR={};
+function phSentence(ex,ph){const i=ex.toLowerCase().indexOf(ph.toLowerCase());
+  if(i<0){const first=ph.split(' ').find(x=>x.length>3)||ph.split(' ')[0];return sentence(ex,{head:first})}
+  return sentence(ex.slice(0,i))+'<span class="ph">'+sentence(ex.slice(i,i+ph.length))+'</span>'+sentence(ex.slice(i+ph.length))}
+function openCol(c,el){
+  const eng=c.split('(')[0].replace(/[^\x00-\x7F]/g,'').trim();
+  if(!/\s/.test(eng)){$$('.colc.sel').forEach(e=>e.classList.remove('sel'));openLookup(eng.toLowerCase().replace(/[^a-z'-]/g,''),el,'');return}
+  $$('.tw.sel,.colc.sel').forEach(e=>e.classList.remove('sel'));el.classList.add('sel');speak(eng);
+  lkWord=eng;const e=PHR[eng.toLowerCase()];const box=$('#lk-in');
+  const head=`<div class="row sp"><span class="tag">搭配詞查詢</span><button class="say" style="width:34px;height:34px" data-act="lkclose" aria-label="關閉">✕</button></div>
+  <div class="row sp"><div style="font-size:26px;font-weight:700;line-height:1.25">${esc(eng)}</div><button class="say" data-say="${esc(eng)}" aria-label="播放發音">${SPK}</button></div>`;
+  if(!e){box.innerHTML=head+`<div class="tag">這個搭配詞的解釋還在準備中，可以先點下面的單字查詢。</div><p class="lk-ex" data-ctx="${esc(eng)}">${sentence(eng)}</p>`;placeLk(el);return}
+  box.innerHTML=head+`<div style="font-size:21px;font-weight:700">${esc(e[0])}</div>
+  <div class="row" style="align-items:flex-start;gap:8px;flex-wrap:nowrap"><p class="lk-ex" style="flex:1" data-ctx="${esc(e[1])}">${phSentence(e[1],eng)}</p><button class="say" data-say="${esc(e[1])}" aria-label="朗讀例句">${SPK}</button></div>
+  <p style="margin:0;font-size:15px;color:var(--mute)">${esc(e[2])}</p>
+  <div class="tag">點例句中的任何單字可以查詢</div>`;
+  placeLk(el)}
+fetch('phrases.json').then(r=>r.ok?r.json():{}).then(d=>{PHR=d||{}}).catch(()=>{});
 /* ---------- scheduler (SM-2, Anki-like) ---------- */
 const STEPS=[1,10];
 function sched(c0,r,now){const c={...c0};c.reps++;
@@ -431,7 +450,7 @@ function renderReview(){
    <div style="height:1px;background:var(--line)"></div>
    <div class="backg">
     <div style="display:flex;flex-direction:column;gap:10px"><span class="lbl">中文解釋</span><span class="zh">${esc(cur.zh)}</span>
-     ${cur.col&&cur.col.length?`<span class="lbl" style="margin-top:6px">常見搭配</span><div class="row" style="gap:8px">${cur.col.map(x=>`<span class="colc">${esc(x)}</span>`).join('')}</div>`:''}</div>
+     ${cur.col&&cur.col.length?`<span class="lbl" style="margin-top:6px">常見搭配</span><div class="row" style="gap:8px">${cur.col.map(x=>`<button class="colc" data-col="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}</div>
     <div style="display:flex;flex-direction:column;gap:10px">
      <div class="row sp"><span class="lbl">例句（點單字可查詢）</span><div class="row" style="gap:6px"><button class="pill" data-say="${esc(cur.ex)}" data-slow="1">0.75× 慢速</button><button class="pill ac" data-say="${esc(cur.ex)}">${SPKs}朗讀例句</button></div></div>
      <p class="ex" data-ctx="${esc(cur.ex)}" data-zh="${esc(cur.exZh||'')}">${sentence(cur.ex,{head:cur.f})}</p>
@@ -519,7 +538,7 @@ function renderLib(){const q=$('#lib-q').value.trim().toLowerCase(),lv=$('#lib-l
    return `<div class="wi"><button class="wh" data-open="${esc(w.k)}" aria-expanded="${open}"><span><span class="w">${esc(w.w)}</span> <span class="ip">${esc(w.ipa)}</span></span><span class="z"><span class="tag">${esc(w.pos)}</span> ${esc(w.zh)}</span><span class="st ${s}">${STZH[s]}${card(w.k).wr?' · 錯':''}</span></button>
    ${open?`<div class="wd"><div class="row"><button class="say" data-say="${esc(w.w)}" aria-label="播放發音">${SPK}</button><button class="pill ac" data-say="${esc(w.ex)}">${SPKs}朗讀例句</button><span class="tag">${w.lv?w.lv+' 級':'我加入的字'} · ${esc(w.tag)}</span></div>
    <p style="margin:0;font-size:17px" data-ctx="${esc(w.ex)}" data-zh="${esc(w.exZh||'')}">${sentence(w.ex,{head:w.f})}</p>${w.exZh?`<p style="margin:0;color:var(--mute)">${esc(w.exZh)}</p>`:''}
-   <div class="row" style="gap:6px">${(w.col||[]).map(x=>`<span class="colc">${esc(x)}</span>`).join('')}</div>
+   <div class="row" style="gap:6px">${(w.col||[]).map(x=>`<button class="colc" data-col="${esc(x)}">${esc(x)}</button>`).join('')}</div>
    ${card(w.k).s!=='new'?`<div class="tag">下次複習：${card(w.k).due>Date.now()?fmtIvl(card(w.k).due-Date.now())+'後':'已到期'} · 間隔 ${card(w.k).ivl} 天 · 忘記 ${card(w.k).lapses} 次</div>`:''}</div>`:''}</div>`}).join(''):'<div class="empty">找不到符合的單字</div>';
   $('#lib-more').classList.toggle('hide',l.length<=libN)}
 ['#lib-q','#lib-lv','#lib-st'].forEach(s=>$(s).addEventListener('input',()=>{libN=60;renderLib()}));
@@ -594,7 +613,8 @@ function renderPrefs(){const s=S.settings;$('#pf').innerHTML=`<h1 id="t-prefs">�
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const t=e.target;
-  if($('#lk').style.display==='block'&&!t.closest('#lk')&&!t.closest('.tw'))closeLk();
+  if($('#lk').style.display==='block'&&!t.closest('#lk')&&!t.closest('.tw')&&!t.closest('.colc'))closeLk();
+  const cc=t.closest('.colc');if(cc){openCol(cc.dataset.col,cc);return}
   const tw=t.closest('.tw');if(tw){const ctx=tw.closest('[data-ctx]');openLookup(tw.dataset.w,tw,ctx?ctx.dataset.ctx:'',ctx?ctx.dataset.zh:'');return}
   const sy=t.closest('[data-say]');if(sy){speak(sy.dataset.say,!!sy.dataset.slow);return}
   const r=t.closest('[data-rate]');if(r){rate(+r.dataset.rate);return}
