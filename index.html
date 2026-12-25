@@ -360,7 +360,7 @@ function lkHTML(e,{inDeck,loading,err}={}){
   <div class="row" style="font-size:15px;color:var(--mute)"><span>${esc(e.ipa||'')}</span>${e.pos?`<span class="chip">${esc(e.pos)} ${esc(POSZH[e.pos]||'')}</span>`:''}</div>
   <div style="font-size:21px;font-weight:700">${esc(e.zh||'')}</div>
   ${e.note?`<div style="font-size:15px;color:var(--mute)">${esc(e.note)}</div>`:''}
-  ${e.ex?`<p class="lk-ex">${esc(e.ex)}</p>${e.exZh?`<p style="margin:0;font-size:15px;color:var(--mute)">${esc(e.exZh)}</p>`:''}`:''}
+  ${e.ex?`<div class="row" style="align-items:flex-start;gap:8px;flex-wrap:nowrap"><p class="lk-ex" style="flex:1" data-ctx="${esc(e.ex)}">${sentence(e.ex,{head:e.f||e.w})}</p><button class="say" data-say="${esc(e.ex)}" aria-label="朗讀例句">${SPK}</button></div>${e.exZh?`<p style="margin:0;font-size:15px;color:var(--mute)">${esc(e.exZh)}</p>`:''}`:''}
   ${inDeck?`<button class="btn" disabled>已在單字庫（${esc(st)}）</button>`:`<button class="btn pri" data-act="addword">＋ 加入我的字卡</button>`}`}
 async function openLookup(t,el,ctx,ctxZh){lkCtxZh=ctxZh||'';
   $$('.tw.sel').forEach(e=>e.classList.remove('sel'));el.classList.add('sel');speak(t);
