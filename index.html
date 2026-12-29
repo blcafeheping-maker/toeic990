@@ -399,6 +399,15 @@ function showPh(eng,e,el,box,head){
   <div class="tag">點例句中的任何單字可以查詢</div>`;
   placeLk(el)}
 fetch('phrases.json').then(r=>r.ok?r.json():{}).then(d=>{PHR=d||{}}).catch(()=>{});
+/* ---------- backup keys: online uses w<id>, offline uses the word itself ---------- */
+function remapCards(src){const keys=new Set(allWords().map(w=>w.k)),byId=new Map(),byW=new Map();
+  for(const w of WORDS){byId.set('w'+w.id,w.k);byW.set(String(w.w).toLowerCase(),w.k)}
+  const out={};let moved=0;
+  for(const [k,c] of Object.entries(src||{})){if(!c||typeof c!=='object')continue;
+    let nk=k;if(!keys.has(k))nk=byId.get(k)||byW.get(String(k).toLowerCase())||k;if(nk!==k)moved++;
+    const v={...c,k:nk},old=out[nk];
+    if(!old||(v.u||0)>(old.u||0)||((v.u||0)===(old.u||0)&&(v.reps||0)>(old.reps||0)))out[nk]=v}
+  return {out,moved}}
 /* ---------- scheduler (SM-2, Anki-like) ---------- */
 const STEPS=[1,10];
 function sched(c0,r,now){const c={...c0};c.reps++;
@@ -643,7 +652,7 @@ document.addEventListener('click',e=>{const t=e.target;
   else if(act==='export'){const txt=JSON.stringify({cards:S.cards,days:S.days,custom:S.custom,settings:S.settings});navigator.clipboard.writeText(txt).then(()=>toast('備份已複製，可貼到記事本保存')).catch(()=>{$('#p-extra').innerHTML='<textarea readonly aria-label="備份內容"></textarea>';$('#p-extra textarea').value=txt;toast('請手動全選複製下方文字')})}
   else if(act==='import'){$('#p-extra').innerHTML='<label class="d" style="font-weight:400">選擇備份檔 <input type="file" id="p-file" accept=".json,application/json,text/plain"></label><textarea id="p-imp" placeholder="或貼上備份文字" aria-label="備份內容"></textarea><button class="btn pri" data-act="doimport" style="margin-top:8px">還原</button>';$('#p-file').onchange=ev=>{const f=ev.target.files[0];if(f)f.text().then(x=>{$('#p-imp').value=x})}}
   else if(act==='download'){if(window.claude&&window.claude.use){toast('這個預覽頁面不能下載檔案，請改用「複製備份文字」；放到 GitHub Pages 後就能下載');return}const txt=JSON.stringify({cards:S.cards,days:S.days,custom:S.custom,settings:S.settings});try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='toeic990-backup-'+dk(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('已下載備份檔')}catch(err){toast('這裡無法下載，請改用「複製備份文字」')}}
-  else if(act==='doimport'){try{const o=JSON.parse($('#p-imp').value);if(!o.cards)throw 0;for(const k in o.cards){S.cards[k]=o.cards[k];put('card',S.cards[k])}for(const k in o.days||{}){S.days[k]=o.days[k];put('day',S.days[k])}for(const k in o.custom||{}){S.custom[k]=o.custom[k];put('custom',S.custom[k])}rebuildMap();toast('已還原備份');render()}catch(err){toast('備份格式不正確')}}
+  else if(act==='doimport'){try{const o=JSON.parse($('#p-imp').value);if(!o.cards)throw 0;const rc=remapCards(o.cards).out;for(const k in rc){S.cards[k]=rc[k];put('card',S.cards[k])}for(const k in o.days||{}){S.days[k]=o.days[k];put('day',S.days[k])}for(const k in o.custom||{}){S.custom[k]=o.custom[k];put('custom',S.custom[k])}rebuildMap();toast('已還原備份');render()}catch(err){toast('備份格式不正確')}}
   else if(act==='reset'){$('#p-extra').innerHTML='<div class="fb no" style="margin-top:8px">確定要清除所有複習紀錄嗎？這個動作無法復原。<div class="row"><button class="btn" data-act="doreset" style="color:var(--no)">確定清除</button><button class="btn" data-act="noreset">取消</button></div></div>'}
   else if(act==='noreset')$('#p-extra').innerHTML='';
   else if(act==='doreset'){const now=Date.now();for(const k in S.cards){S.cards[k]={k,s:'new',ivl:0,ef:2.5,due:0,reps:0,lapses:0,step:0,wr:0};put('card',S.cards[k])}for(const k in S.days){S.days[k]={...blankDay(k),d:k.slice(0,10),dev:S.days[k].dev||''};put('day',S.days[k])}cur=null;toast('已重設所有進度');render()}
@@ -672,7 +681,7 @@ addEventListener('hashchange',route);
 route();netStatus();
 const getCards=()=>fetch('cards.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
 const bootMsg=(m,e)=>{console.error(m,e);$('#rv-card').innerHTML='<div class="box empty">'+m+'<br><small style="color:var(--mut)">（'+esc(String(e&&e.message||e).slice(0,120))+'）</small></div>'};
-Promise.all([loadState().catch(e=>{console.error('loadState',e);loaded=true}),getCards().catch(()=>new Promise(r=>setTimeout(r,1500)).then(getCards))]).then(([,list])=>{if(!Array.isArray(list)||!list.length)throw new Error('cards.json 內容不正確');WORDS=list.filter(w=>w&&typeof w.w==='string').map(w=>({...w,k:w.w}));
+Promise.all([loadState().catch(e=>{console.error('loadState',e);loaded=true}),getCards().catch(()=>new Promise(r=>setTimeout(r,1500)).then(getCards))]).then(([,list])=>{if(!Array.isArray(list)||!list.length)throw new Error('cards.json 內容不正確');WORDS=list.filter(w=>w&&typeof w.w==='string').map(w=>({...w,k:w.w}));{const r=remapCards(S.cards);if(r.moved){S.cards=r.out;saveLocal()}}
   try{rebuildMap();route()}catch(e){bootMsg('畫面顯示時發生錯誤，請重新整理一次；若仍出現，請把括號內的訊息告訴我。',e)}
   Promise.all([Promise.all([fetch('dict-1.json').then(r=>r.json()),fetch('dict-2.json').then(r=>r.json())]).then(([a,b])=>Object.assign(a,b)),fetch('forms.json').then(r=>r.json()),fetch('examples.json').then(r=>r.json()).catch(()=>null)]).then(([d,f,x])=>{DICT=d;FORMS=f;EXS=x;if(view==='prefs')renderPrefs()}).catch(()=>{})})
  .catch(e=>{let again=false;try{again=navigator.serviceWorker&&navigator.serviceWorker.controller&&!sessionStorage.getItem('toeic990.swreset')}catch(x){}
